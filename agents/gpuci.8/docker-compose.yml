@@ -13,7 +13,6 @@ services:
       NVIDIA_VISIBLE_DEVICES: "MIG-43ecbe96-9635-50f8-8f24-93a3478590d7"
       JULIA_CPU_THREADS: 2
       LD_LIBRARY_PATH: ""
-    pid: "host" #  NVIDIA/gpu-monitoring-tools#63
     env_file: ../token.env
     command:
       - start
