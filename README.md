@@ -177,6 +177,5 @@ secrets or `GITHUB_TOKEN`:
 To download artifacts, GitHub Actions needs a Buildkite API token. **Ask a Buildkite admin**
 (on the #gpu channel of the JuliaLang Slack) for one for your GitHub organization, and store
 it as the organization secret `BUILDKITE_TOKEN` (or as a repository secret). These tokens
-can only read builds and artifacts (`read_builds`, `read_artifacts`) of public pipelines,
-i.e. nothing that isn't public already. Don't use a personal token: it can see and do
-everything its owner can. JuliaGPU's repositories already have one.
+are read-only (`read_builds` and `read_artifacts`), and each organization gets its own, so
+one can be revoked without affecting others. JuliaGPU's repositories already have one.
