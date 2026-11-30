@@ -15,8 +15,9 @@ services:
     # unprivileged with the default seccomp profile: third-party PRs run here.
     security_opt:
       - no-new-privileges:true
-    # Keep a runaway job from taking the host down.
+    # Keep a runaway job from taking the host down (62 GiB RAM, 24 threads).
     pids_limit: 8192
+    mem_limit: 56g
     env_file: ../token.env
     command:
       - start
