@@ -14,8 +14,7 @@ respectively). The moving parts:
 - `org.juliagpu.buildkite.monoceros.1.plist`: LaunchDaemon definition, starting
   the wrapper at boot (no login session required) as the unprivileged
   `julia` user.
-- `hooks/environment`: macOS-adapted version of `image/hooks/environment`
-  for secrets decryption.
+- `hooks/environment`: macOS copy of `image/hooks/environment`.
 - `cleanup.sh` + `org.juliagpu.buildkite.monoceros.1.cleanup.plist`: daily
   LaunchDaemon that prunes least-recently-used Julia depots from the
   persistent cache when the disk fills up (the cron.daily equivalent on the
@@ -39,9 +38,9 @@ sudo createhomedir -c -u julia
 # sandbox definition
 sudo git clone https://github.com/JuliaGPU/buildkite /Users/julia/juliagpu-buildkite
 
-# secrets, only readable by the julia user
+# the agent token, only readable by the julia user
 sudo -u julia mkdir -m 700 /Users/julia/secrets
-# ... copy agents/token.env and image/secrets.private.key into it ...
+# ... copy agents/token.env into it ...
 sudo chown julia /Users/julia/secrets/*
 sudo chmod 600 /Users/julia/secrets/*
 

@@ -4,8 +4,6 @@ This repository contains resources related to the JuliaGPU Buildkite CI infrastr
 
 - a custom Ubuntu-based image that can be based off of another image (e.g.
   CUDA's images);
-- support for encrypted environment variables in the pipeline, and an
-  environment hook to decode them;
 - Docker Compose templates and systemd service files to tie everything together,
   and give each job a safe and reproducible execution environment.
 
@@ -76,7 +74,11 @@ Next, a BuildKite admin should set-up a pipeline for your repository:
 
    c. Under GitHub settings
    
-      - check the box to `Build pull requests from third-party forked repositories`
+      - leave `Build pull requests from third-party forked repositories` **off**: jobs on these
+        agents are not isolated well enough to run arbitrary code from anyone. Fork PRs can be
+        built after a maintainer approves them, with
+        [buildkite-pr-relay](https://github.com/maleadt/buildkite-pr-relay); its branches
+        (`ci/pr-*`) then need to be included in the branch filter below
       - check the box to `Build tags`
       - set the branch filter to `master v*` (and other branches you want to run CI for,
       e.g., `release-*`)
@@ -87,17 +89,13 @@ Finally, you should create `.buildkite/pipeline.yml` in your repository with the
 perform GPU CI. Start from the following template:
 
 ```yaml
-env:
-  SECRET_CODECOV_TOKEN: "..."
-
 steps:
   - label: "Julia v1"
     plugins:
       - JuliaCI/julia#v1:
           version: "1"
       - JuliaCI/julia-test#v1: ~
-      - JuliaCI/julia-coverage#v1:
-          codecov: true
+      - JuliaCI/julia-coverage#v1: ~
     agents:
       queue: "cuda"
     if: build.message !~ /\[skip tests\]/
@@ -111,32 +109,29 @@ by the `julia` plugin) and/or instantiates your project (done by the `julia-test
 If you need to send resources across steps, use
 [artifacts](https://buildkite.com/docs/pipelines/artifacts).
 
-For coverage submission to Codecov to work, you need to encrypt your `CODECOV_TOKEN` and
-specify it as a global `SECRET_CODECOV_TOKEN` (see below).
+Coverage is uploaded to Codecov without a token, which Codecov accepts for public
+repositories once token authentication is disabled for the organization (see below).
 
 
 
-## Using secrets
+## Secrets
 
-During start-up, agents will scan for `SECRET_` environment variables and decrypt their
-contents for use in the rest of the pipeline. If you want to use this mechanism to provide,
-say, a secret `CODECOV_TOKEN`, run the `encrypt` script in this repository and follow its
-prompts:
+Jobs on these agents get **no secrets**. The agents run code from many repositories, and
+the old mechanism (`SECRET_*` variables encrypted with a key shared by all agents) gave
+every job that key. Pipelines that still define `SECRET_*` variables get a warning
+annotation, and the variables are no longer decrypted.
 
+Do whatever needs a credential in GitHub Actions instead, with the repository's own
+secrets or `GITHUB_TOKEN`:
 
-```
-$ ./tools/encrypt
-Variable name: CODECOV_TOKEN
-Secret value:
-
-Use the following snippet in your pipeline.yml:
-
-env:
-  SECRET_CODECOV_TOKEN: "kaIXEN51HinaQ4JGclQcIgxeMMtXDb5uvnP3E2eKrH4Eruf2pKd5QwUGcIVL8+rcWeo5FWj883rNxRQEH3YeCWs6/i7vzs+ORvG51QeCNYQgNqFzPsWRcq5qJYc+JPFbisS7q9nghqWTwr52cnjarD4Xx3ceGorMyS5NvFpCNxMgqHNyGkLvipxcTTJfKZK61bpnbntoIjiIO1XSZKjcxnXFGFnolV9BHCr5v8f7F42n2tUH7X3nDHmTBr1AbO2lFAU9ra/KezHcIf0wg2HcV8LZD0+mj8q/SBPjQZSH7cxwx4Q2eTjT4Sw7xnrBGuySVm8ZPCAV7nRNEHo+VqR+GQ=="
-```
-
-If your version of OpenSSL is too old, the `./tools/encrypt` script may fail.
-In that case, you can run it inside Docker:
-```bash
-docker run --rm -it -v $(pwd):/root ubuntu bash -c 'apt update && apt install -y openssl && /root/tools/encrypt'
-```
+- **Coverage:** in the Codecov settings of your GitHub organization, make token
+  authentication optional for public repositories. The `julia-coverage` plugin then
+  uploads without a token (JuliaGPU's repositories already work this way). Alternatively, upload the
+  coverage files as a Buildkite artifact and send them to Codecov from GitHub Actions.
+- **Documentation, benchmarks and other publishing:** build the result on Buildkite and
+  upload it as an artifact. A GitHub Actions workflow triggered by the commit status
+  Buildkite posts for that step (`on: status`) downloads the artifact with a read-only
+  Buildkite token and publishes it. Such a workflow runs from the default branch; it
+  should decide from GitHub's data (is the commit on the default branch, tagged, the head
+  of a PR from the same repository?) what to publish, and treat the artifact as untrusted
+  data. See CUDA.jl's `.github/workflows` for an example.
