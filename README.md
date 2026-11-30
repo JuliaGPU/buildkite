@@ -126,18 +126,29 @@ repositories once token authentication is disabled for the organization (see bel
 
 ### Pull requests from forks
 
-Buildkite doesn't build fork PRs by itself. To have them built once a maintainer approves
-their commit, add the two workflows from
-[buildkite-pr-relay](https://github.com/maleadt/buildkite-pr-relay#setup) (branch mode, no
-token needed) and require approval for all external contributors in the repository's or
-organization's Actions settings. The approved commit is then built from a `ci/pr-<N>`
-branch. Such a build has no pull-request metadata, so if your pipeline treats pull
-requests differently, also check the branch, e.g.
+Pull requests from forks (third-party PRs) are **not built automatically**: these agents
+can't safely run arbitrary code from anyone. Instead, use
+[buildkite-pr-relay](https://github.com/maleadt/buildkite-pr-relay#setup) to build them
+once a maintainer has approved their commit:
+
+1. Add the relay's two workflows (`BuildkiteApproval.yml` and `BuildkiteRelay.yml`, in
+   branch mode, which needs no token) to your repository.
+2. In the repository's or organization's Actions settings, require approval for **all
+   external contributors**, or for **first-time contributors** if returning contributors
+   may be built without approval. Don't leave GitHub's default (only contributors *new to
+   GitHub*), which lets almost every account through.
+
+Maintainers then approve each new commit of a fork PR with *Approve workflows to run*, and
+the relay pushes it to a `ci/pr-<N>` branch that Buildkite builds (all JuliaGPU pipelines
+build `ci/pr-*`). Such a build has no pull-request metadata, so if your pipeline treats
+pull requests differently, also check the branch, e.g.
 
 ```yaml
     if: build.pull_request.id == null && build.branch !~ /^ci\/pr-/   # not on any PR
 ```
 
+PRs that change `.github/` or `.buildkite/` aren't relayed; to build one, push it to a
+branch of your repository.
 
 
 ## Secrets
@@ -157,7 +168,14 @@ secrets or `GITHUB_TOKEN`:
 - **Documentation, benchmarks and other publishing:** build the result on Buildkite and
   upload it as an artifact. A GitHub Actions workflow triggered by the commit status
   Buildkite posts for that step (`on: status`) downloads the artifact with a read-only
-  Buildkite token and publishes it. Such a workflow runs from the default branch; it
-  should decide from GitHub's data (is the commit on the default branch, tagged, the head
-  of a PR from the same repository?) what to publish, and treat the artifact as untrusted
-  data. See CUDA.jl's `.github/workflows` for an example.
+  Buildkite token (see below) and publishes it. Such a workflow runs from the default
+  branch; it should decide from GitHub's data (is the commit on the default branch,
+  tagged, the head of a PR from the same repository?) what to publish, and treat the
+  artifact as untrusted data. See CUDA.jl's `.github/workflows` for examples
+  (`Documentation.yml` for Documenter.jl docs, `Benchmark.yml` for benchmarks).
+
+To download artifacts, GitHub Actions needs a Buildkite API token. **Ask a Buildkite admin**
+(on the #gpu channel of the JuliaLang Slack) for one for your GitHub organization, and store
+it as the organization secret `BUILDKITE_TOKEN` (or as a repository secret). These tokens
+are read-only (`read_builds` and `read_artifacts`), and each organization gets its own, so
+one can be revoked without affecting others. JuliaGPU's repositories already have one.
