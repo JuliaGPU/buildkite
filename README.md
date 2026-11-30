@@ -88,7 +88,7 @@ Next, a Buildkite admin sets up a pipeline for the repository:
    - **Fork PRs are not built** (`build_pull_request_forks: false`): jobs on these agents
      are not isolated well enough to run arbitrary code from anyone. Fork PRs are built
      after a maintainer approves them, through
-     [buildkite-pr-relay](https://github.com/maleadt/buildkite-pr-relay), which pushes them
+     [buildkite-pr-relay](https://github.com/JuliaCI/buildkite-pr-relay), which pushes them
      to `ci/pr-<N>` branches.
    - **Per-step commit statuses** let GitHub Actions workflows react to a single step, e.g.
      deploy the documentation when the documentation step passes (see [Secrets](#secrets)).
@@ -128,7 +128,7 @@ repositories once token authentication is disabled for the organization (see bel
 
 Pull requests from forks (third-party PRs) are **not built automatically**: these agents
 can't safely run arbitrary code from anyone. Instead, use
-[buildkite-pr-relay](https://github.com/maleadt/buildkite-pr-relay#setup) to build them
+[buildkite-pr-relay](https://github.com/JuliaCI/buildkite-pr-relay#setup) to build them
 once a maintainer has approved their commit:
 
 1. Add the relay's two workflows (`BuildkiteApproval.yml` and `BuildkiteRelay.yml`, in
