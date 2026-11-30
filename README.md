@@ -38,22 +38,15 @@ provider](https://buildkite.com/organizations/julialang/repository-providers). Y
 coordinate this on the #gpu channel of the JuliaLang slack, and ping BuildKite admins
 (@maleadt, @vchuravy, @DilumAluthge, ...).
 
-Next, a BuildKite admin should set-up a pipeline for your repository:
+Next, a Buildkite admin sets up a pipeline for the repository:
 
 1. [Create a new pipeline](https://buildkite.com/organizations/julialang/pipelines/new),
-   using the package's name.
+   named after the package. Select the repository (if its organization isn't listed, the
+   Buildkite app isn't set up for it), check it out over HTTPS, select the **JuliaGPU
+   cluster**, and grant access to the **JuliaGPU team**. Buildkite creates the GitHub
+   webhook itself.
 
-   a. Under `Git Repository`, select the GitHub organization (if it isn't listed, the
-   BuildKite app isn't properly set up) and the repository from the drop-down. Make sure
-   check-out uses HTTPS.
-
-   b. Check `Auto-create webhooks`.
-
-   c. Grant permission to the JuliaGPU team.
-
-   d. Select the JuliaGPU cluster.
-
-2. Use the following steps, and click `Save and Close`:
+2. Use the following steps:
 
    ```yaml
    steps:
@@ -64,24 +57,41 @@ Next, a BuildKite admin should set-up a pipeline for your repository:
          queue: upload
    ```
 
-3. Navigate to the Pipeline Settings.
+3. Apply the standard settings with the [Buildkite CLI](https://github.com/buildkite/cli)
+   (`SLUG` is the pipeline's slug, e.g. `cuda-dot-jl`). This only changes the settings
+   listed, so it can also be re-applied to existing pipelines:
 
-   a. Under general settings, make the pipeline public by clicking the big green button.
+   ```sh
+   bk api -X PATCH /pipelines/SLUG --data '{
+     "visibility": "public",
+     "branch_configuration": "main master release-* v* ci/pr-*",
+     "skip_queued_branch_builds": true,
+     "skip_queued_branch_builds_filter": "!main !master",
+     "cancel_running_branch_builds": true,
+     "cancel_running_branch_builds_filter": "!main !master",
+     "provider_settings": {
+       "build_branches": true,
+       "build_tags": true,
+       "build_pull_requests": true,
+       "build_pull_request_forks": false,
+       "skip_pull_request_builds_for_existing_commits": true,
+       "publish_commit_status": true,
+       "publish_commit_status_per_step": true
+     }
+   }'
+   ```
 
-   b. Under Builds settings, in the "Build Skipping" section check the options "Skip Intermediate Builds" and "Cancel Intermediate Builds".
-      For "Cancel Intermediate Builds", add `!master !main` not to apply the cancellation of intermediate jobs for jobs named `master` or `main`.
-      When done, click on the "Save Build Skipping" button.
+   In the web UI, these are: the pipeline is public; branches `main master release-* v*`
+   and `ci/pr-*` are built, as are tags and pull requests; intermediate builds are skipped
+   and cancelled except on `main`/`master`; and every step posts its own commit status.
 
-   c. Under GitHub settings
-   
-      - leave `Build pull requests from third-party forked repositories` **off**: jobs on these
-        agents are not isolated well enough to run arbitrary code from anyone. Fork PRs can be
-        built after a maintainer approves them, with
-        [buildkite-pr-relay](https://github.com/maleadt/buildkite-pr-relay); its branches
-        (`ci/pr-*`) then need to be included in the branch filter below
-      - check the box to `Build tags`
-      - set the branch filter to `master v*` (and other branches you want to run CI for,
-      e.g., `release-*`)
+   - **Fork PRs are not built** (`build_pull_request_forks: false`): jobs on these agents
+     are not isolated well enough to run arbitrary code from anyone. Fork PRs are built
+     after a maintainer approves them, through
+     [buildkite-pr-relay](https://github.com/maleadt/buildkite-pr-relay), which pushes them
+     to `ci/pr-<N>` branches.
+   - **Per-step commit statuses** let GitHub Actions workflows react to a single step, e.g.
+     deploy the documentation when the documentation step passes (see [Secrets](#secrets)).
 
 ### Steps for developers
 
@@ -111,6 +121,22 @@ If you need to send resources across steps, use
 
 Coverage is uploaded to Codecov without a token, which Codecov accepts for public
 repositories once token authentication is disabled for the organization (see below).
+
+
+
+### Pull requests from forks
+
+Buildkite doesn't build fork PRs by itself. To have them built once a maintainer approves
+their commit, add the two workflows from
+[buildkite-pr-relay](https://github.com/maleadt/buildkite-pr-relay#setup) (branch mode, no
+token needed) and require approval for all external contributors in the repository's or
+organization's Actions settings. The approved commit is then built from a `ci/pr-<N>`
+branch. Such a build has no pull-request metadata, so if your pipeline treats pull
+requests differently, also check the branch, e.g.
+
+```yaml
+    if: build.pull_request.id == null && build.branch !~ /^ci\/pr-/   # not on any PR
+```
 
 
 
