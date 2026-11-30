@@ -15,7 +15,6 @@ RUN wget -O- https://keys.openpgp.org/vks/v1/by-fingerprint/32A37959C2FA5C3C99EF
     apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y buildkite-agent
 
-COPY secrets.private.key /
 COPY hooks /hooks
 
 ENTRYPOINT ["buildkite-agent"]

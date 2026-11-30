@@ -14,10 +14,9 @@ AGENT_NAME="$(basename "${AGENT_DIR}")"
 USER_HOME="/Users/julia"
 SCRATCH="${USER_HOME}/scratch"   # wiped between jobs
 CACHE="${USER_HOME}/cache"       # persistent (git mirrors, Julia installs/depots); build dir wiped
-SECRETS="${USER_HOME}/secrets"   # token.env + secrets.private.key, mode 700
+SECRETS="${USER_HOME}/secrets"   # token.env, mode 700
 
-# launchd daemons get a minimal environment; set up our own. The brew
-# openssl comes first so the secrets hook doesn't use the system LibreSSL.
+# launchd daemons get a minimal environment; set up our own.
 export PATH="/opt/homebrew/opt/openssl@3/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
 source "${SECRETS}/token.env"
 export BUILDKITE_AGENT_TOKEN
@@ -45,11 +44,6 @@ while true; do
     for dir in "$(getconf DARWIN_USER_CACHE_DIR)" "$(getconf DARWIN_USER_TEMP_DIR)"; do
         rm -rf "${dir:?}"/* 2>/dev/null
     done
-
-    # Copy the secrets decryption key into the job environment; the
-    # environment hook deletes it again after decrypting any secrets.
-    export BUILDKITE_SECRETS_KEY="${SCRATCH}/home/secrets.private.key"
-    cp "${SECRETS}/secrets.private.key" "${BUILDKITE_SECRETS_KEY}"
 
     HOME="${SCRATCH}/home" TMPDIR="${SCRATCH}/tmp" \
     sandbox-exec -f "${AGENT_DIR}/sandbox.sb" \

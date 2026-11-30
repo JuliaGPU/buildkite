@@ -67,14 +67,14 @@ CUDA context takes a couple of 100s of MBs, realistic test suites easily consume
 multiple GBs of VRAM, and each Julia process also consumes multiple GBs of
 system memory).
 
-On the agent host, clone this repository and add an appropriate `token.env` and
-`secrets.private.key`(these files are not part of the repository for obvious reasons):
+On the agent host, clone this repository and add an appropriate `token.env` (it is not
+part of the repository for obvious reasons):
 
 ```
 # git clone https://github.com/JuliaGPU/buildkite /etc/buildkite
 # ...
-# chown root:root agents/token.env image/secrets.private.key
-# chmod 600       agents/token.env image/secrets.private.key
+# chown root:root agents/token.env
+# chmod 600       agents/token.env
 ```
 
 If running GPU jobs, make sure the [NVIDIA container
