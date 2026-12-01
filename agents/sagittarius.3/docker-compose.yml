@@ -1,0 +1,30 @@
+# sagittarius is an Intel NUC 11 (NUC11PAHi7) with an i7-1165G7 (8 threads), its
+# Iris Xe iGPU and 32GiB of RAM, running four of these agents (see
+# ../sagittarius.1/README.md).
+
+services:
+  buildkite:
+    hostname: sagittarius.3
+    build:
+      context: ../../image/
+      args:
+        base: docker.io/library/gcc
+    devices:
+      - "/dev/dri:/dev/dri"
+    environment:
+      JULIA_CPU_THREADS: 2
+      # 4 GiB of the compiler's kernel cache per agent
+      NEO_CACHE_MAX_SIZE: 4294967296
+    env_file: ../token.env
+    command:
+      - start
+      - --disconnect-after-job
+      - --hooks-path=/hooks
+      - --tags=queue=oneapi
+      - --name=sagittarius.3
+    volumes:
+      - /home/buildkite/sagittarius.3:/root
+    # The host itself is on an isolated VLAN that can only reach the internet
+    # (see ../sagittarius.1/README.md); IPv6 stays off as before.
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=1
